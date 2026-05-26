@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import {
   parseSGF,
   sgfToGameTree,
@@ -12,6 +12,39 @@ import {
   type StoneMove,
 } from '@kifuflow/core';
 import type { BranchMove } from '../components/Board/Board';
+
+// ── Edit-move helpers ─────────────────────────────────────────────────────
+
+const COORD_LABELS = 'ABCDEFGHJKLMNOPQRST';
+
+export interface MoveConflict {
+  moveNumber: number;
+  label: string;
+}
+
+function findSubtreeConflicts(
+  children: GameNode[],
+  state: BoardState,
+  boardSize: number,
+): MoveConflict[] {
+  const result: MoveConflict[] = [];
+  for (const child of children) {
+    if (!child.move) {
+      result.push(...findSubtreeConflicts(child.children, state, boardSize));
+      continue;
+    }
+    const next = applyMove(state, child.move);
+    if (!next) {
+      const label = child.move.type === 'stone'
+        ? `${COORD_LABELS[child.move.x]}${boardSize - child.move.y}`
+        : 'Pass';
+      result.push({ moveNumber: child.moveNumber, label });
+    } else {
+      result.push(...findSubtreeConflicts(child.children, next, boardSize));
+    }
+  }
+  return result;
+}
 
 function defaultTree(): GameTree {
   const root: GameNode = {
@@ -32,12 +65,19 @@ export function useGame() {
   );
   // When true, the very next stone placed becomes the root of a demo variation branch
   const [pendingDemo, setPendingDemo] = useState(false);
+  // Edit-move mode: replace the current node's stone position
+  const [pendingEdit, setPendingEdit] = useState(false);
+  const [editConflicts, setEditConflicts] = useState<MoveConflict[] | null>(null);
+  const pendingEditApplyRef = useRef<(() => void) | null>(null);
 
   const navigate = useCallback((node: GameNode, gameTree?: GameTree) => {
     const t = gameTree ?? tree;
     setCurrentNode(node);
     setBoardState(computeBoardState(node, t.metadata.boardSize));
     setPendingDemo(false);
+    setPendingEdit(false);
+    setEditConflicts(null);
+    pendingEditApplyRef.current = null;
   }, [tree]);
 
   const goForward = useCallback((childIndex = 0) => {
@@ -155,6 +195,65 @@ export function useGame() {
   const startDemoVariation  = useCallback(() => setPendingDemo(true),  []);
   const cancelDemoVariation = useCallback(() => setPendingDemo(false), []);
 
+  /** Arms edit-move mode: the next board click replaces the current stone's position */
+  const startEditMove = useCallback(() => {
+    setPendingEdit(true);
+    setEditConflicts(null);
+    pendingEditApplyRef.current = null;
+  }, []);
+
+  const cancelEditMove = useCallback(() => {
+    setPendingEdit(false);
+    setEditConflicts(null);
+    pendingEditApplyRef.current = null;
+  }, []);
+
+  /**
+   * Attempt to relocate the current node's stone to (x, y).
+   * If the target is illegal the call is silently ignored (user can try again).
+   * If subsequent moves would conflict, `editConflicts` is set and the change
+   * is held pending until `confirmEditMove` or `cancelEditConflicts` is called.
+   */
+  const tryEditMove = useCallback((x: number, y: number) => {
+    const parent = currentNode.parent;
+    const move = currentNode.move;
+    if (!parent || !move || move.type !== 'stone') return;
+    if (move.x === x && move.y === y) { setPendingEdit(false); return; }
+
+    const parentState = computeBoardState(parent, tree.metadata.boardSize);
+    const newMove: StoneMove = { type: 'stone', color: move.color, x, y };
+    const newState = applyMove(parentState, newMove);
+    if (!newState) return; // illegal position — stay in edit mode
+
+    const apply = () => {
+      currentNode.move = newMove;
+      setTree(t => ({ ...t }));
+      setBoardState(newState);
+      setPendingEdit(false);
+      setEditConflicts(null);
+      pendingEditApplyRef.current = null;
+    };
+
+    const conflicts = findSubtreeConflicts(currentNode.children, newState, tree.metadata.boardSize);
+    if (conflicts.length > 0) {
+      pendingEditApplyRef.current = apply;
+      setEditConflicts(conflicts);
+      return;
+    }
+
+    apply();
+  }, [currentNode, tree]);
+
+  const confirmEditMove = useCallback(() => {
+    pendingEditApplyRef.current?.();
+  }, []);
+
+  /** Dismiss the conflict warning without applying — keeps pendingEdit active. */
+  const cancelEditConflicts = useCallback(() => {
+    setEditConflicts(null);
+    pendingEditApplyRef.current = null;
+  }, []);
+
   /** Navigate back to the node that started this demo branch */
   const exitDemoVariation = useCallback(() => {
     let n: GameNode | null = currentNode;
@@ -163,6 +262,19 @@ export function useGame() {
       n = n.parent;
     }
   }, [currentNode, navigate]);
+
+  const initGame = useCallback((meta: {
+    playerBlack?: string; rankBlack?: string;
+    playerWhite?: string; rankWhite?: string;
+    boardSize?: number; komi?: number;
+  }) => {
+    const fresh = defaultTree();
+    fresh.metadata = { ...fresh.metadata, ...meta };
+    setTree(fresh);
+    setCurrentNode(fresh.root);
+    setBoardState(computeBoardState(fresh.root, fresh.metadata.boardSize));
+    setPendingDemo(false);
+  }, []);
 
   const loadSGF = useCallback((sgfText: string) => {
     try {
@@ -202,6 +314,8 @@ export function useGame() {
     branchMoves,
     demoVariations,
     pendingDemo,
+    pendingEdit,
+    editConflicts,
     goForward,
     goBackward,
     goToStart,
@@ -214,6 +328,12 @@ export function useGame() {
     startDemoVariation,
     cancelDemoVariation,
     exitDemoVariation,
+    startEditMove,
+    cancelEditMove,
+    tryEditMove,
+    confirmEditMove,
+    cancelEditConflicts,
+    initGame,
     loadSGF,
     exportSGF,
     canGoBack: currentNode.parent !== null,

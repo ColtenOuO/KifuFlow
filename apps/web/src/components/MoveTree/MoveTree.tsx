@@ -30,7 +30,7 @@ function findNode(root: GameNode, id: string): GameNode | null {
   return null;
 }
 
-// ── Chip ─────────────────────────────────────────────────────────────────
+// ── Chip (branch selector) ────────────────────────────────────────────────
 
 interface ChipProps {
   node: GameNode; isSelected: boolean; isActive: boolean; isDemo?: boolean;
@@ -39,52 +39,101 @@ interface ChipProps {
 
 function Chip({ node, isSelected, isActive, isDemo, boardSize = 19, onSelect }: ChipProps) {
   const ref = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (isActive) ref.current?.scrollIntoView({ block:'nearest', behavior:'smooth' }); }, [isActive]);
+  useEffect(() => { if (isActive) ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [isActive]);
 
-  let bg: string, color: string, border: string, shadow = '';
-  if (isActive) {
-    bg = '#f59e0b'; color = '#000'; border = '#f59e0b'; shadow = '0 0 8px rgba(245,158,11,0.55)';
-  } else if (isDemo) {
-    bg = isSelected ? 'rgba(6,182,212,0.22)' : 'rgba(6,182,212,0.09)';
-    color = isSelected ? '#67e8f9' : '#0e9db8';
-    border = isSelected ? 'rgba(6,182,212,0.5)' : 'rgba(6,182,212,0.2)';
-  } else if (isSelected) {
-    bg = 'rgba(255,255,255,0.1)'; color = '#cbd5e1'; border = 'rgba(255,255,255,0.2)';
-  } else {
-    bg = 'rgba(255,255,255,0.04)'; color = '#4d6b8a'; border = 'rgba(255,255,255,0.08)';
-  }
+  const activeStyle = {
+    background: '#f59e0b',
+    color: '#000',
+    border: '1px solid #f59e0b',
+    fontWeight: 700,
+    boxShadow: '0 0 10px rgba(245,158,11,0.55)',
+  };
+  const demoSelected = {
+    background: 'rgba(6,182,212,0.22)',
+    color: '#67e8f9',
+    border: '1px solid rgba(6,182,212,0.5)',
+  };
+  const demoDefault = {
+    background: 'rgba(6,182,212,0.08)',
+    color: '#0e9db8',
+    border: '1px solid rgba(6,182,212,0.18)',
+  };
+  const selected = {
+    background: 'rgba(255,255,255,0.1)',
+    color: '#cbd5e1',
+    border: '1px solid rgba(255,255,255,0.22)',
+  };
+  const defaultStyle = {
+    background: 'rgba(255,255,255,0.04)',
+    color: '#8aaac8',
+    border: '1px solid rgba(255,255,255,0.07)',
+  };
+
+  const style = isActive ? activeStyle
+    : isDemo ? (isSelected ? demoSelected : demoDefault)
+    : isSelected ? selected
+    : defaultStyle;
 
   return (
-    <button ref={ref} onClick={() => onSelect(node.id)}
-      className="px-2 py-0.5 rounded-md text-xs font-mono transition-all"
-      style={{ background: bg, color, border: `1px solid ${border}`, boxShadow: shadow }}>
+    <button
+      ref={ref}
+      onClick={() => onSelect(node.id)}
+      className="px-2 py-0.5 rounded-md text-xs font-mono transition-all duration-150 hover:brightness-125 active:scale-95"
+      style={style}
+    >
       {moveLabel(node, boardSize)}
-      {node.isDemoVariation && <span className="ml-1 opacity-60 text-[9px]">示</span>}
+      {node.isDemoVariation && <span className="ml-1 opacity-50 text-[9px]">示</span>}
       {node.comment && <span className="ml-0.5 text-[10px] opacity-50">💬</span>}
     </button>
   );
 }
 
-// ── Single row ────────────────────────────────────────────────────────────
+// ── Single row (main line) ────────────────────────────────────────────────
 
 function Row({ node, isActive, boardSize = 19, onSelect }:
   { node: GameNode; isActive: boolean; boardSize?: number; onSelect: (id: string) => void }) {
   const ref = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (isActive) ref.current?.scrollIntoView({ block:'nearest', behavior:'smooth' }); }, [isActive]);
+  useEffect(() => { if (isActive) ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [isActive]);
 
   return (
-    <button ref={ref} onClick={() => onSelect(node.id)}
-      className="w-full text-left px-2.5 py-0.5 rounded-md text-xs font-mono transition-all"
+    <button
+      ref={ref}
+      onClick={() => onSelect(node.id)}
+      className={[
+        'w-full text-left pl-5 pr-2.5 py-[3px] text-xs font-mono transition-all duration-100',
+        'border-l-2 rounded-r-md',
+        isActive
+          ? 'border-amber-500 text-black font-bold animate-glow-amber-box'
+          : 'border-transparent hover:border-amber-900/40 hover:bg-amber-950/20',
+      ].join(' ')}
       style={isActive
-        ? { background:'#f59e0b', color:'#000', fontWeight:700, boxShadow:'0 0 8px rgba(245,158,11,0.4)' }
-        : { color:'#4d7fa8' }
-      }
-      onMouseEnter={e => { if (!isActive) (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.06)'; }}
-      onMouseLeave={e => { if (!isActive) (e.currentTarget as HTMLElement).style.background = ''; }}>
+        ? { background: '#f5a020', boxShadow: '0 0 12px rgba(245,160,30,0.45)', color: '#1a0e00' }
+        : { color: '#b89858' }}
+    >
       {moveLabel(node, boardSize)}
       {node.comment && <span className="ml-1.5 text-[10px] opacity-50">💬</span>}
-      {node.isDemoVariation && <span className="ml-1 text-[9px]" style={{ color:'#0891b2' }}>示</span>}
+      {node.isDemoVariation && <span className="ml-1 text-[9px]" style={{ color: '#0891b2' }}>示</span>}
     </button>
+  );
+}
+
+// ── Branch group ──────────────────────────────────────────────────────────
+
+function BranchGroup({ label, accent, children }: {
+  label: string;
+  accent: { bg: string; border: string; text: string };
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className="flex flex-col gap-1.5 py-2 px-2.5 mx-1 rounded-lg animate-fade-in-up"
+      style={{ background: accent.bg, border: `1px solid ${accent.border}` }}
+    >
+      <span className="text-[9px] font-bold tracking-widest uppercase select-none" style={{ color: accent.text }}>
+        {label}
+      </span>
+      <div className="flex flex-wrap gap-1">{children}</div>
+    </div>
   );
 }
 
@@ -99,53 +148,88 @@ export function MoveTree({ root, currentId, boardSize = 19, onSelect }: MoveTree
   const items   = useMemo(() => buildPath(current), [current]);
 
   if (root.children.length === 0) {
-    return <p className="text-center py-8 text-xs select-none leading-relaxed" style={{ color:'#2d4a6a' }}>
-      在棋盤上落子<br />開始記譜
-    </p>;
+    return (
+      <div className="flex flex-col items-center justify-center h-full gap-2 select-none px-4">
+        <span className="text-2xl opacity-20">⊕</span>
+        <p className="text-center text-xs leading-relaxed" style={{ color: '#b89858' }}>
+          在棋盤上落子<br />開始記譜
+        </p>
+      </div>
+    );
   }
 
   return (
-    <div className="flex flex-col gap-px overflow-y-auto h-full py-2 pr-0.5">
-      {items.map((item, i) =>
-        item.kind === 'single'
-          ? <Row key={item.node.id} node={item.node} isActive={item.node.id === currentId} boardSize={boardSize} onSelect={onSelect} />
-          : (
-            <div key={`b-${i}`} className="flex flex-col gap-1 py-1.5 px-1">
-              <Divider label="分支" />
-              <div className="flex flex-wrap gap-1">
-                {item.siblings.map(s => (
-                  <Chip key={s.id} node={s} isSelected={s.id === item.selectedId} isActive={s.id === currentId}
-                    isDemo={s.isDemoVariation} boardSize={boardSize} onSelect={onSelect} />
-                ))}
+    <div className="flex flex-col overflow-y-auto h-full py-2">
+      {/* Connecting line container */}
+      <div className="flex flex-col gap-px border-l ml-3" style={{ borderColor: 'rgba(210,165,80,0.12)' }}>
+        {items.map((item, i) =>
+          item.kind === 'single'
+            ? (
+              <Row
+                key={item.node.id}
+                node={item.node}
+                isActive={item.node.id === currentId}
+                boardSize={boardSize}
+                onSelect={onSelect}
+              />
+            )
+            : (
+              <div key={`b-${i}`} className="py-1">
+                <BranchGroup
+                  label="分支"
+                  accent={{
+                    bg: 'rgba(120,80,20,0.12)',
+                    border: 'rgba(180,120,40,0.2)',
+                    text: '#aa8040',
+                  }}
+                >
+                  {item.siblings.map(s => (
+                    <Chip
+                      key={s.id}
+                      node={s}
+                      isSelected={s.id === item.selectedId}
+                      isActive={s.id === currentId}
+                      isDemo={s.isDemoVariation}
+                      boardSize={boardSize}
+                      onSelect={onSelect}
+                    />
+                  ))}
+                </BranchGroup>
               </div>
-            </div>
-          )
-      )}
+            )
+        )}
 
-      {current.children.length > 0 && (
-        <div className="flex flex-col gap-1 mt-1 py-1.5 px-1">
-          <Divider label="下一手" />
-          <div className="flex flex-wrap gap-1">
-            {current.children.map(c => (
-              <Chip key={c.id} node={c} isSelected={false} isActive={false}
-                isDemo={c.isDemoVariation} boardSize={boardSize} onSelect={onSelect} />
-            ))}
+        {/* Next move options */}
+        {current.children.length > 0 && (
+          <div className="py-1">
+            <BranchGroup
+              label="下一手"
+              accent={{
+                bg: 'rgba(245,160,30,0.07)',
+                border: 'rgba(245,160,30,0.18)',
+                text: '#aa8040',
+              }}
+            >
+              {current.children.map(c => (
+                <Chip
+                  key={c.id}
+                  node={c}
+                  isSelected={false}
+                  isActive={false}
+                  isDemo={c.isDemoVariation}
+                  boardSize={boardSize}
+                  onSelect={onSelect}
+                />
+              ))}
+            </BranchGroup>
+            {current.children.length >= 1 && (
+              <p className="text-[10px] px-3 mt-1.5 select-none" style={{ color: '#4a7aaa' }}>
+                落子可新增第 {current.children.length + 1} 個後續
+              </p>
+            )}
           </div>
-          <p className="text-[10px] px-1 mt-0.5 select-none" style={{ color:'#2d4a6a' }}>
-            在棋盤落子可新增第 {current.children.length + 1} 個後續
-          </p>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Divider({ label }: { label: string }) {
-  return (
-    <div className="flex items-center gap-1 select-none" style={{ fontSize:10, color:'#2d4a6a' }}>
-      <span className="flex-1 border-t" style={{ borderColor:'rgba(255,255,255,0.07)' }} />
-      <span>{label}</span>
-      <span className="flex-1 border-t" style={{ borderColor:'rgba(255,255,255,0.07)' }} />
+        )}
+      </div>
     </div>
   );
 }

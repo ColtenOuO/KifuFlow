@@ -11,12 +11,19 @@ export interface BranchMove {
   index: number;
 }
 
+export interface NumberedMove {
+  x: number;
+  y: number;
+  num: number;
+}
+
 interface BoardProps {
   size: number;
   state: BoardState;
   lastMove?: { x: number; y: number } | null;
   annotations?: Annotation[];
   branchMoves?: BranchMove[];
+  numberedMoves?: NumberedMove[];
   onPlace?: (x: number, y: number) => void;
   editable?: boolean;
 }
@@ -46,6 +53,7 @@ interface DrawParams {
   lastMove: { x: number; y: number } | null | undefined;
   annotations: Annotation[] | undefined;
   branchMoves: BranchMove[] | undefined;
+  numberedMoves: NumberedMove[] | undefined;
   editable: boolean;
 }
 
@@ -55,7 +63,7 @@ function drawBoard(canvas: HTMLCanvasElement, p: DrawParams) {
 
   const dpr = window.devicePixelRatio || 1;
   const W   = canvas.width / dpr;
-  const { size, state, hover, lastMove, annotations, branchMoves, editable } = p;
+  const { size, state, hover, lastMove, annotations, branchMoves, numberedMoves, editable } = p;
 
   const PADDING = W * 0.065;
   const gridW   = W - PADDING * 2;
@@ -108,8 +116,9 @@ function drawBoard(canvas: HTMLCanvasElement, p: DrawParams) {
     }
   }
 
-  // ── Last move indicator ──
-  if (lastMove) {
+  // ── Last move indicator (suppressed when demo numbers cover that position) ──
+  const lastMoveHasNumber = numberedMoves?.some(nm => nm.x === lastMove?.x && nm.y === lastMove?.y);
+  if (lastMove && !lastMoveHasNumber) {
     const cx = PADDING + lastMove.x * cell;
     const cy = PADDING + lastMove.y * cell;
     const isBlack = state.grid[lastMove.y]?.[lastMove.x] === 'black';
@@ -153,6 +162,25 @@ function drawBoard(canvas: HTMLCanvasElement, p: DrawParams) {
         ctx.fillText(ann.label, cx, cy);
       }
     }
+  }
+
+  // ── Demo move numbers ──
+  if (numberedMoves) {
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const nm of numberedMoves) {
+      const stone = state.grid[nm.y]?.[nm.x];
+      if (!stone || stone === 'empty') continue; // captured or not yet placed
+      const cx = PADDING + nm.x * cell;
+      const cy = PADDING + nm.y * cell;
+      const isBlack = stone === 'black';
+      const fontSize = nm.num >= 100 ? stoneR * 0.50 : nm.num >= 10 ? stoneR * 0.58 : stoneR * 0.68;
+      ctx.font = `bold ${fontSize}px sans-serif`;
+      ctx.fillStyle = isBlack ? 'rgba(255,255,255,0.92)' : 'rgba(0,0,0,0.82)';
+      ctx.fillText(String(nm.num), cx, cy);
+    }
+    ctx.restore();
   }
 
   // ── Branch ghost stones ──
@@ -214,13 +242,13 @@ function drawStone(
 
 // ── React component ───────────────────────────────────────────────────────
 
-export function Board({ size, state, lastMove, annotations, branchMoves, onPlace, editable = false }: BoardProps) {
+export function Board({ size, state, lastMove, annotations, branchMoves, numberedMoves, onPlace, editable = false }: BoardProps) {
   const canvasRef    = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Always-current params — never stale in ResizeObserver or RAF callbacks
-  const paramsRef = useRef<DrawParams>({ size, state, hover: null, lastMove, annotations, branchMoves, editable });
-  paramsRef.current = { size, state, hover: paramsRef.current.hover, lastMove, annotations, branchMoves, editable };
+  const paramsRef = useRef<DrawParams>({ size, state, hover: null, lastMove, annotations, branchMoves, numberedMoves, editable });
+  paramsRef.current = { size, state, hover: paramsRef.current.hover, lastMove, annotations, branchMoves, numberedMoves, editable };
 
   const rafRef = useRef<number | null>(null);
 
