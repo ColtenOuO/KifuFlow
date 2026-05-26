@@ -1,0 +1,14 @@
+{
+  "name": "kifuflow",
+  "private": true,
+  "version": "0.0.1",
+  "scripts": {
+    "dev": "pnpm --filter @kifuflow/web dev",
+    "build": "pnpm --filter @kifuflow/web build",
+    "type-check": "pnpm -r type-check",
+    "lint": "pnpm -r lint"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0"
+  }
+}

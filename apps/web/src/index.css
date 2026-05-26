@@ -1,0 +1,38 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body, #root {
+    @apply h-full;
+  }
+  body {
+    background-color: #0b1628;
+    @apply text-slate-100 antialiased;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #2d4a7a transparent;
+  }
+  *::-webkit-scrollbar { width: 4px; }
+  *::-webkit-scrollbar-track { background: transparent; }
+  *::-webkit-scrollbar-thumb { background: #2d4a7a; border-radius: 2px; }
+}
+
+@layer utilities {
+  .board-glow {
+    box-shadow:
+      0 0 0 1px rgba(220, 180, 131, 0.15),
+      0 0 60px rgba(220, 180, 131, 0.08),
+      0 24px 80px rgba(0, 0, 0, 0.6);
+  }
+  .neon-amber {
+    box-shadow: 0 0 8px rgba(251, 191, 36, 0.5);
+  }
+  .neon-cyan {
+    box-shadow: 0 0 8px rgba(34, 211, 238, 0.4);
+  }
+  .neon-violet {
+    box-shadow: 0 0 8px rgba(167, 139, 250, 0.4);
+  }
+}
